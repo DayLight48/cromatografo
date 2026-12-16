@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cromatógrafo: extractor de paleta de colores</title>
+  <meta name="description" content="Sube una imagen y obtén sus 10 colores más frecuentes en HEX, listos para copiar.">
+  <meta name="theme-color" content="#131b24">
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/atkinson-mono.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<main class="lab">
+  <header class="masthead">
+    <h1>Cromatógrafo</h1>
+    <p>Sube una imagen y obtén sus 10 colores más frecuentes. Toca un color para copiar su código.</p>
+  </header>
+
+  <section class="spectrum" id="resultado" aria-label="Proporción de cada color en la imagen">
+    {% if colors %}
+      {% set rest = 100 - colors|sum(attribute='percent') %}
+      <div class="spectrum-bar has-sample" role="img" aria-label="Los {{ colors|length }} colores ocupan el {{ '%.0f'|format(100 - rest) }} % de la imagen">
+        {% for c in colors %}<span class="segment" style="--c: {{ c.hex }}; --w: {{ c.percent }}"></span>{% endfor %}
+        {% if rest >= 0.5 %}<span class="segment rest" title="Otros colores: {{ '%.1f'|format(rest) }} %"></span>{% endif %}
+      </div>
+    {% else %}
+      <div class="spectrum-bar idle"><span>Sin muestra</span></div>
+    {% endif %}
+    <div class="scale" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100 %</span></div>
+  </section>
+
+  <section class="readings" aria-labelledby="readings-title">
+    {% if colors %}
+      <div class="readings-head">
+        <h2 id="readings-title">{{ colors|length }} colores dominantes</h2>
+        <button type="button" class="copy-all"><span class="copy-label">Copiar paleta como CSS</span></button>
+      </div>
+      <ol class="reading-list">
+        {% for c in colors %}
+        <li style="--i: {{ loop.index0 }}">
+          <button type="button" class="reading" data-hex="{{ c.hex }}">
+            <span class="swatch" style="--c: {{ c.hex }}"></span>
+            <code class="hex">{{ c.hex }}</code>
+            <span class="share">
+              <span class="share-track"><span class="share-fill" style="--w: {{ c.percent / colors[0].percent * 100 }}"></span></span>
+              <span class="share-value">{{ '%.1f'|format(c.percent) }} %</span>
+            </span>
+            <span class="copy-label">Copiar</span>
+          </button>
+        </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <h2 id="readings-title" class="sr-only">Colores dominantes</h2>
+      <p class="empty">Aquí aparecerán los colores después de analizar una imagen.</p>
+    {% endif %}
+    <p class="sr-only" id="announcer" role="status" aria-live="polite"></p>
+  </section>
+
+  <form class="instrument" method="post" action="{{ url_for('extract') }}#resultado" enctype="multipart/form-data">
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+    <label class="chamber{% if preview %} has-preview{% endif %}" for="image">
+      {% if preview %}<img class="preview" src="{{ preview }}" alt="Imagen analizada">{% endif %}
+      <span class="chamber-text">
+        <strong class="chamber-name">Elige {{ 'otra' if preview else 'una' }} imagen o arrástrala aquí</strong>
+        <span>PNG, JPG, GIF o WebP. Hasta {{ max_upload_mb }} MB.</span>
+      </span>
+      <input type="file" id="image" name="image" accept="image/png,image/jpeg,image/gif,image/webp"
+             data-max-bytes="{{ max_upload_mb * 1024 * 1024 }}" required>
+    </label>
+
+    <fieldset class="settings">
+      <legend>Ajustes de lectura</legend>
+      <div class="field">
+        <label for="delta">Delta</label>
+        <input id="delta" name="delta" type="number" inputmode="numeric" min="1" max="255" step="1"
+               value="{{ options.delta }}" required aria-describedby="delta-help">
+        <p id="delta-help" class="help">Cuánto se agrupan los tonos parecidos, de 1 a 255. Con un valor bajo salen colores más exactos.</p>
+      </div>
+      {% for name, label in [('brightness', 'Unir el mismo tono con distinto brillo'), ('gradients', 'Unir tonos vecinos de un degradado')] %}
+      <fieldset class="toggle">
+        <legend>{{ label }}</legend>
+        <label><input type="radio" name="{{ name }}" value="1" {{ 'checked' if options[name] }}><span>Sí</span></label>
+        <label><input type="radio" name="{{ name }}" value="0" {{ 'checked' if not options[name] }}><span>No</span></label>
+      </fieldset>
+      {% endfor %}
+    </fieldset>
+
+    <button class="run" type="submit">Analizar imagen</button>
+  </form>
+
+  <footer class="credits">
+    <p>Hecho con Flask, NumPy y Pillow. El algoritmo se basa en
+      <a href="https://github.com/keplerg/color-extract">Image Color Extract</a> de Kepler Gelotte (Apache 2.0).</p>
+  </footer>
+</main>
+</body>
+</html>
