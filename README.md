@@ -35,8 +35,3 @@ py -3.14 -m venv .venv
 .venv\Scripts\python -m pytest     # tests
 ```
 
-## Publicar en Render
-
-`render.yaml` define un servicio web gratuito con gunicorn. En Render: **New → Blueprint** y elegir el repositorio.
-
-Límites: imágenes de hasta 10 MB y 40 megapíxeles (para no superar los 512 MB de RAM del plan gratuito). No se guarda nada en disco: la vista previa viaja en la propia página.
